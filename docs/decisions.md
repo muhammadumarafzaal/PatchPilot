@@ -55,3 +55,33 @@ reverse-applying the source diff, and a repro that does not fail is flagged in t
 ## D9. Setup image cache
 The setup image is cached under a hash of the base image, setup commands and dependency
 files, so repeated runs on the same repo skip the install (35s to under 1s on the fixtures).
+
+## D10. Eval code lives in the package
+The plan's layout puts `harness.py`, `metrics.py` and `report.py` at the top of `evals/`. They live
+in `src/patchpilot/evals/` instead so the installed `patchpilot evals ...` command can import
+them. `evals/` holds data only: `tasks/` (task.yaml, hidden_tests/, reference.patch) and `repos/`
+(planted-bug fixture repos).
+
+## D11. Graph nodes get a fresh conversation each
+In `planner_reviewer` mode each node starts from a short prompt built from the state (issue,
+explorer summary, plan, repro test, diagnosis, review findings), not from the previous node's
+message history. The state stays small and checkpointable, and every node sees only what it
+needs. The `RunContext` (sandbox, model, logger) is not part of the state: it is rebuilt from
+the state and the on-disk workspace when a run resumes.
+
+## D12. The repro test is owned by the reproduce node
+The reproduce node may write only `test_patchpilot_repro.py`. The edit node may not write it
+(write guard), and the test node restores its saved content before every verification, so a
+shell command cannot weaken it either. If no failing test can be written, the run continues
+and the report flags it as not reproduced.
+
+## D13. Synchronous checkpoints
+Runs use `durability="sync"`, so a step's checkpoint is written before the next step starts. A
+hard kill loses at most the node that was running. As a safety net, resume restarts from the
+newest checkpoint that has a pending node. Development uses SQLite; set
+`PATCHPILOT_CHECKPOINT_URL=postgresql://...` and install the `postgres` extra for deployment.
+Evals use an in-memory checkpointer.
+
+## D14. Tracing
+Local JSONL event logs are always written. When `LANGSMITH_TRACING=true`, LangGraph traces the
+graph and nodes and PatchPilot's model wrapper adds redacted `llm` runs under them.

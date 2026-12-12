@@ -65,8 +65,11 @@ def run(
     issue: Path = typer.Option(
         ..., exists=True, dir_okay=False, help="Issue text file (first line is the title)."
     ),
-    mode: str = typer.Option("single", help="single | planner_reviewer"),
+    mode: str = typer.Option("planner_reviewer", help="planner_reviewer | single"),
     base: str | None = typer.Option(None, help="Base commit (defaults to HEAD)."),
+    approve: str = typer.Option(
+        "ask", help="ask: prompt here; later: stop and use `patchpilot resume`; auto: approve."
+    ),
     max_retries: int | None = typer.Option(None, help="Override limits.max_retries."),
     config: Path | None = typer.Option(None, exists=True, help="YAML config file."),
 ) -> None:
@@ -77,13 +80,80 @@ def run(
     settings = load_settings(config)
     if max_retries is not None:
         settings.limits.max_retries = max_retries
-    result = run_issue(
-        settings, repo, Issue.from_text(issue.read_text(encoding="utf-8")), mode, base_commit=base
+    result = run_issue(settings, repo, Issue.from_text(issue.read_text(encoding="utf-8")), mode,
+                       base_commit=base, auto_approve=approve == "auto")  # fmt: skip
+    if result["status"] == "awaiting_approval" and approve == "ask":
+        result = _ask_and_resume(settings, config, result)
+    _finish(settings, result)
+
+
+@app.command("resume")
+def resume(
+    run_id: str = typer.Argument(..., help="Run id (folder name under runs/)."),
+    approve: bool = typer.Option(False, "--approve", help="Approve the fix waiting for review."),
+    reject: bool = typer.Option(False, "--reject", help="Reject the fix waiting for review."),
+    comment: str = typer.Option("", help="Comment recorded with the decision."),
+    config: Path | None = typer.Option(None, exists=True, help="YAML config file."),
+) -> None:
+    """Continue a planner_reviewer run after a restart, or answer its approval request."""
+    from patchpilot.agent.core import docker_factory
+    from patchpilot.agent.graph import resume_graph_run
+    from patchpilot.llm.fallback import build_model
+    from patchpilot.tracing.langsmith import maybe_trace
+
+    if approve and reject:
+        raise typer.BadParameter("use only one of --approve and --reject")
+    settings = load_settings(config)
+    decision = (
+        {"approved": approve, "comment": comment, "by": "cli"} if (approve or reject) else None
     )
+    model = maybe_trace(build_model(settings.llm))
+    try:
+        result = resume_graph_run(settings, run_id, model, docker_factory(settings), decision,
+                                  pr_opener=_pr_opener(settings, run_id))  # fmt: skip
+    except ValueError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(2) from e
+    _finish(settings, result)
+
+
+def _pr_opener(settings: object, run_id: str) -> None:
+    """Phase 5 wires the GitHub draft-PR opener in here."""
+    return None
+
+
+def _ask_and_resume(
+    settings: object, config: Path | None, result: dict[str, object]
+) -> dict[str, object]:
+    from patchpilot.agent.core import docker_factory
+    from patchpilot.agent.graph import resume_graph_run
+    from patchpilot.config import Settings
+    from patchpilot.llm.fallback import build_model
+
+    assert isinstance(settings, Settings)
+    typer.echo("\n" + "=" * 72 + "\nProposed fix (tests pass, reviewer approved):\n")
+    typer.echo(str(result.get("diff") or "(empty diff)"))
+    verification = result.get("verification") or {}
+    if isinstance(verification, dict):
+        typer.echo(
+            f"Tests: {verification.get('suite_summary')}   reproduced on base: {result.get('reproduced')}"
+        )
+    approved = typer.confirm(
+        "Approve this fix and open a draft PR (if a GitHub target is configured)?", default=False
+    )
+    comment = "" if approved else typer.prompt("Reason (optional)", default="", show_default=False)
+    run_id = str(result["run_id"])
+    return resume_graph_run(settings, run_id, build_model(settings.llm), docker_factory(settings),
+                            {"approved": approved, "comment": comment, "by": "cli"},
+                            pr_opener=_pr_opener(settings, run_id))  # fmt: skip
+
+
+def _finish(settings: object, result: dict[str, object]) -> None:
     _print_result(settings, result)
-    raise typer.Exit(
-        0 if result["status"] in ("succeeded", "awaiting_approval", "pr_opened") else 1
-    )
+    if result["status"] == "awaiting_approval":
+        typer.echo(f"next:    patchpilot resume {result['run_id']} --approve   (or --reject)")
+    ok = ("succeeded", "awaiting_approval", "approved", "pr_opened", "rejected")
+    raise typer.Exit(0 if result["status"] in ok else 1)
 
 
 evals_app = typer.Typer(no_args_is_help=True, help="Evaluation harness.")

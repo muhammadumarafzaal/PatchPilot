@@ -94,6 +94,7 @@ def run_eval(
         grade_sandbox = _docker_grader
 
     settings.runs_dir = out_dir / "runs"
+    settings.checkpoint_url = "memory"  # eval runs are never resumed mid-run
     lock = threading.Lock()
     # Round-robin order, so partial results cover every task.
     todo = [(r, t) for r in range(1, runs + 1) for t in tasks if (t.id, mode, r) not in done]

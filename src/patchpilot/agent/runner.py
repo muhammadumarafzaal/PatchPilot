@@ -25,7 +25,9 @@ def run_issue(
     auto_approve: bool = False,
     pr_opener: Callable[[dict[str, Any]], str] | None = None,
 ) -> dict[str, Any]:
-    model = model or build_model(settings.llm)
+    from patchpilot.tracing.langsmith import maybe_trace
+
+    model = maybe_trace(model or build_model(settings.llm))
     factory = sandbox_factory or docker_factory(settings)
     try:
         ctx = create_run(settings, repo, issue, model, factory, base_commit, run_id, setup, mode)
@@ -36,6 +38,12 @@ def run_issue(
             from patchpilot.agent.single import run_single
 
             return run_single(ctx)
+        if mode == "planner_reviewer":
+            from patchpilot.agent.graph import start_graph_run
+
+            ctx.auto_approve = auto_approve
+            ctx.pr_opener = pr_opener
+            return start_graph_run(ctx, repo)
         raise ValueError(f"unknown mode {mode!r}")
     except SandboxError as e:
         ctx.log.event("infra_error", error=str(e))
