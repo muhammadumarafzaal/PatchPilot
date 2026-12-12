@@ -1,0 +1,16 @@
+diff --git a/ledger/cart.py b/ledger/cart.py
+index 16b7ec5..45955bd 100644
+--- a/ledger/cart.py
++++ b/ledger/cart.py
+@@ -24,7 +24,10 @@ class Cart:
+         """Add an item. Adding an existing item increases its quantity."""
+         if quantity <= 0:
+             raise ValueError("quantity must be positive")
+-        self.items[name] = LineItem(name, unit_price, quantity)
++        if name in self.items:
++            self.items[name].quantity += quantity
++        else:
++            self.items[name] = LineItem(name, unit_price, quantity)
+ 
+     def remove(self, name: str) -> None:
+         self.items.pop(name, None)

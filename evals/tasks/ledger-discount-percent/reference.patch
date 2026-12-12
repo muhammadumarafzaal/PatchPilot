@@ -1,0 +1,11 @@
+diff --git a/ledger/cart.py b/ledger/cart.py
+index 16b7ec5..c3727f4 100644
+--- a/ledger/cart.py
++++ b/ledger/cart.py
+@@ -40,5 +40,5 @@ class Cart:
+ 
+     def total(self) -> float:
+         """Subtotal minus discount, plus tax on the discounted amount, rounded to cents."""
+-        discounted = self.subtotal() - self.discount_percent
++        discounted = self.subtotal() * (1 - self.discount_percent / 100)
+         return round_money(discounted * (1 + self.tax_rate))

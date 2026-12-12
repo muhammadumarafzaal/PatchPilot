@@ -1,0 +1,13 @@
+diff --git a/datespan/duration.py b/datespan/duration.py
+index 9935f83..b3acee5 100644
+--- a/datespan/duration.py
++++ b/datespan/duration.py
+@@ -1,7 +1,7 @@
+ import re
+ 
+ _PART = re.compile(r"(\d+)([hms])")
+-_UNIT = {"h": 3600, "m": 360, "s": 1}
++_UNIT = {"h": 3600, "m": 60, "s": 1}
+ 
+ 
+ def parse_duration(text: str) -> int:

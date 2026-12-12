@@ -1,0 +1,25 @@
+id: ledger-discount-percent
+repo: ../../repos/ledger
+base_commit: null
+split: dev
+issue: |
+  Cart discount is subtracted as a flat amount instead of a percentage
+
+  ```python
+  cart = Cart()
+  cart.add("book", 200.0)
+  cart.apply_discount(10)   # 10 percent
+  cart.total()              # 190.0, expected 180.0
+  ```
+
+  `apply_discount` takes a percentage but `total()` subtracts the number directly.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_ledger_discount_percent.py::test_discount_is_percentage
+- tests/test_hidden_ledger_discount_percent.py::test_discount_then_tax
+pass_to_pass:
+- tests/test_cart.py
+- tests/test_money.py
+timeout_seconds: 300

@@ -86,6 +86,90 @@ def run(
     )
 
 
+evals_app = typer.Typer(no_args_is_help=True, help="Evaluation harness.")
+app.add_typer(evals_app, name="evals")
+TASKS_DIR = Path("evals/tasks")
+
+
+@evals_app.command("validate")
+def evals_validate(
+    tasks_dir: Path = typer.Option(TASKS_DIR, help="Directory of task folders."),
+    task: list[str] = typer.Option([], help="Only these task ids."),
+) -> None:
+    """Check every task: fail_to_pass fails on base and passes with reference.patch,
+    pass_to_pass passes both times."""
+    from patchpilot.evals.grading import validate
+    from patchpilot.evals.tasks import load_tasks
+    from patchpilot.sandbox.docker import DockerSandbox
+
+    settings = load_settings()
+    bad = 0
+    for t in load_tasks(tasks_dir, "all", task or None):
+        v = validate(t, lambda root: DockerSandbox(root, settings.sandbox))
+        typer.echo(f"{'VALID  ' if v.valid else 'INVALID'} {t.id}")
+        for p in v.problems:
+            bad += 1
+            typer.echo("    - " + p.replace("\n", "\n      "))
+    raise typer.Exit(1 if bad else 0)
+
+
+@evals_app.command("run")
+def evals_run(
+    mode: str = typer.Option("single", help="single | planner_reviewer"),
+    runs: int = typer.Option(3, help="Runs per task."),
+    split: str = typer.Option("dev", help="dev | heldout | external | all"),
+    task: list[str] = typer.Option([], help="Only these task ids."),
+    tasks_dir: Path = typer.Option(TASKS_DIR),
+    out: Path | None = typer.Option(None, help="Output directory (re-use it to resume)."),
+    config: Path | None = typer.Option(None, exists=True, help="YAML config file."),
+    parallel: int = typer.Option(1, help="Runs in parallel."),
+) -> None:
+    """Run the agent on eval tasks, grade with hidden tests, and write a Markdown report."""
+    import time
+
+    from patchpilot.evals.harness import run_eval
+    from patchpilot.evals.tasks import load_tasks
+
+    settings = load_settings(config)
+    tasks = load_tasks(tasks_dir, split, task or None)
+    out = out or Path("evals/results") / f"{time.strftime('%Y%m%d-%H%M')}-{mode}"
+    meta = {"name": f"{mode}, {runs} runs", "config": str(config) if config else None,
+            "split": split, "tasks": len(tasks),
+            "model": " -> ".join(p.model for p in settings.llm.providers)}  # fmt: skip
+    run_eval(settings, tasks, mode, runs, out, meta=meta, log=typer.echo, parallel=parallel)
+    typer.echo(f"report: {out / 'report.md'}")
+
+
+@evals_app.command("report")
+def evals_report(
+    results: list[Path] = typer.Argument(..., help="results.jsonl files or result directories."),
+    out: Path | None = typer.Option(None, help="Write the report here instead of stdout."),
+) -> None:
+    """Render one combined report (e.g. to compare modes) from existing results."""
+    import json
+    import time
+
+    from patchpilot.evals.harness import git_commit
+    from patchpilot.evals.report import render
+
+    records = []
+    configs = set()
+    for r in results:
+        path = r / "results.jsonl" if r.is_dir() else r
+        records += [json.loads(line) for line in path.open(encoding="utf-8")]
+        meta_path = path.parent / "meta.json"
+        if meta_path.exists():
+            configs.add(str(json.loads(meta_path.read_text()).get("config")))
+    meta = {"name": "comparison", "date": time.strftime("%Y-%m-%d %H:%M"), "commit": git_commit(),
+            "config": ", ".join(sorted(configs)), "tasks": len({r["task_id"] for r in records}),
+            "split": ", ".join(sorted({r.get("split", "") for r in records}))}  # fmt: skip
+    text = render(records, meta)
+    if out:
+        out.write_text(text, encoding="utf-8")
+    else:
+        typer.echo(text)
+
+
 def _print_result(settings: object, result: dict[str, object]) -> None:
     run_id = result.get("run_id")
     typer.echo(f"status:  {result['status']}")

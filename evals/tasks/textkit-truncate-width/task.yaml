@@ -1,0 +1,25 @@
+id: textkit-truncate-width
+repo: ../../repos/textkit
+base_commit: null
+split: dev
+issue: |
+  truncate() returns strings longer than the requested width
+
+  `truncate(text, width)` is documented to return at most `width` characters, but when the
+  text is cut the suffix is added on top:
+
+  ```python
+  >>> from textkit import truncate
+  >>> truncate("abcdefghij", 6)
+  'abcdef...'   # 9 characters, expected 'abc...'
+  ```
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_textkit_truncate_width.py::test_truncate_respects_width
+- tests/test_hidden_textkit_truncate_width.py::test_truncate_custom_suffix
+pass_to_pass:
+- tests/test_strings.py
+- tests/test_wrap.py
+timeout_seconds: 300

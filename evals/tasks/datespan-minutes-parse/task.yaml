@@ -1,0 +1,19 @@
+id: datespan-minutes-parse
+repo: ../../repos/datespan
+base_commit: null
+split: heldout
+issue: |
+  parse_duration gets minutes wrong
+
+  `parse_duration("1h30m")` returns 14400 but should be 5400. `parse_duration("2m")` returns
+  720 instead of 120. Hours and seconds look fine.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_datespan_minutes_parse.py::test_parse_minutes
+- tests/test_hidden_datespan_minutes_parse.py::test_roundtrip
+pass_to_pass:
+- tests/test_days.py
+- tests/test_duration.py
+timeout_seconds: 300

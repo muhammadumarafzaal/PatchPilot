@@ -1,0 +1,14 @@
+diff --git a/ledger/money.py b/ledger/money.py
+index 2df78c7..4ddd035 100644
+--- a/ledger/money.py
++++ b/ledger/money.py
+@@ -1,6 +1,8 @@
+ def round_money(amount: float) -> float:
+     """Round to cents, halves away from zero (2.675 -> 2.68)."""
+-    return round(amount, 2)
++    from decimal import ROUND_HALF_UP, Decimal
++
++    return float(Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+ 
+ 
+ def format_money(amount: float, currency: str = "$") -> str:

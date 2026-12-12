@@ -35,7 +35,7 @@ packages = ["src/patchpilot"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["evals/repos", "web"]
+extend-exclude = ["evals/repos", "evals/tasks", "web"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
@@ -43,7 +43,7 @@ ignore = ["E501", "RUF001"]
 
 [tool.pyright]
 include = ["src", "tests", "evals"]
-exclude = ["evals/repos", "**/__pycache__", "web"]
+exclude = ["evals/repos", "evals/tasks", "**/__pycache__", "web"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."

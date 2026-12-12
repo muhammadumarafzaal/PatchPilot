@@ -1,0 +1,18 @@
+id: csvlite-header-normalize
+repo: ../../repos/csvlite
+base_commit: null
+split: heldout
+issue: |
+  read_records does not normalise header names
+
+  The docstring says header names are stripped and lowercased, but
+  `read_records("Name , AGE\nann,3")` gives `[{'Name ': 'ann', ' AGE': '3'}]`
+  instead of `[{'name': 'ann', 'age': '3'}]`.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_csvlite_header_normalize.py::test_header_normalised
+pass_to_pass:
+- tests/test_parse.py
+timeout_seconds: 300

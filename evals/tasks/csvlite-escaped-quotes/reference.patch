@@ -1,0 +1,16 @@
+diff --git a/csvlite/parse.py b/csvlite/parse.py
+index 007459c..884acf2 100644
+--- a/csvlite/parse.py
++++ b/csvlite/parse.py
+@@ -8,7 +8,10 @@ def parse_line(line: str, delimiter: str = ",") -> list[str]:
+     while i < len(line):
+         ch = line[i]
+         if in_quotes:
+-            if ch == '"':
++            if ch == '"' and i + 1 < len(line) and line[i + 1] == '"':
++                buf.append('"')
++                i += 1
++            elif ch == '"':
+                 in_quotes = False
+             else:
+                 buf.append(ch)

@@ -1,0 +1,22 @@
+id: minicache-capacity-eviction
+repo: ../../repos/minicache
+base_commit: null
+split: heldout
+issue: |
+  LRUCache holds one more item than its capacity
+
+  ```python
+  c = LRUCache(2)
+  for k in "abc":
+      c.put(k, k)
+  len(c)   # 3, expected 2
+  ```
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_minicache_capacity_eviction.py::test_capacity_respected
+pass_to_pass:
+- tests/test_lru.py
+- tests/test_ttl.py
+timeout_seconds: 300

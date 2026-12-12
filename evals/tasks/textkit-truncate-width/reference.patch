@@ -1,0 +1,13 @@
+diff --git a/textkit/strings.py b/textkit/strings.py
+index 8a43747..dbf81fb 100644
+--- a/textkit/strings.py
++++ b/textkit/strings.py
+@@ -13,7 +13,7 @@ def truncate(text: str, width: int, suffix: str = "...") -> str:
+     """Shorten text to at most `width` characters, ending with `suffix` when cut."""
+     if len(text) <= width:
+         return text
+-    return text[:width] + suffix
++    return text[: max(0, width - len(suffix))] + suffix
+ 
+ 
+ def word_count(text: str) -> int:

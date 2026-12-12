@@ -1,0 +1,12 @@
+diff --git a/minicache/lru.py b/minicache/lru.py
+index 179f403..0adc5a0 100644
+--- a/minicache/lru.py
++++ b/minicache/lru.py
+@@ -20,6 +20,7 @@ class LRUCache(Generic[K, V]):
+     def get(self, key: K, default: V | None = None) -> V | None:
+         if key not in self._data:
+             return default
++        self._data.move_to_end(key)
+         return self._data[key]
+ 
+     def put(self, key: K, value: V) -> None:

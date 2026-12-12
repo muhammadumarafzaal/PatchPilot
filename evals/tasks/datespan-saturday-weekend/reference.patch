@@ -1,0 +1,13 @@
+diff --git a/datespan/days.py b/datespan/days.py
+index 0b7ab80..4f00004 100644
+--- a/datespan/days.py
++++ b/datespan/days.py
+@@ -3,7 +3,7 @@ from datetime import date, timedelta
+ 
+ def is_weekend(day: date) -> bool:
+     """True for Saturday and Sunday."""
+-    return day.weekday() >= 6
++    return day.weekday() >= 5
+ 
+ 
+ def next_business_day(day: date) -> date:

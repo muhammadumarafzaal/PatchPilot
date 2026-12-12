@@ -1,0 +1,21 @@
+id: textkit-slugify-separators
+repo: ../../repos/textkit
+base_commit: null
+split: heldout
+issue: |
+  slugify produces repeated dashes
+
+  Punctuation next to spaces produces several separators in a row:
+
+      slugify("Hello, World!")  ->  "hello--world"
+
+  The docstring says it should be "hello-world". Runs of separators should collapse into one.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_textkit_slugify_separators.py::test_slugify_collapses_separators
+pass_to_pass:
+- tests/test_strings.py
+- tests/test_wrap.py
+timeout_seconds: 300

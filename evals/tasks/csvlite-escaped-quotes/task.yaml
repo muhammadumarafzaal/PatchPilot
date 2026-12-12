@@ -1,0 +1,20 @@
+id: csvlite-escaped-quotes
+repo: ../../repos/csvlite
+base_commit: null
+split: heldout
+issue: |
+  parse_line drops escaped quotes
+
+  A doubled quote inside a quoted field should produce one quote character:
+
+      parse_line('a,"say ""hi""",b')  ->  ['a', 'say hi', 'b']
+
+  Expected `['a', 'say "hi"', 'b']`.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_csvlite_escaped_quotes.py::test_doubled_quotes
+pass_to_pass:
+- tests/test_parse.py
+timeout_seconds: 300

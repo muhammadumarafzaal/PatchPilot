@@ -1,0 +1,11 @@
+diff --git a/csvlite/parse.py b/csvlite/parse.py
+index 007459c..86efe36 100644
+--- a/csvlite/parse.py
++++ b/csvlite/parse.py
+@@ -30,5 +30,5 @@ def read_records(text: str, delimiter: str = ",") -> list[dict[str, str]]:
+     lines = [ln for ln in text.splitlines() if ln.strip()]
+     if not lines:
+         return []
+-    header = parse_line(lines[0], delimiter)
++    header = [h.strip().lower() for h in parse_line(lines[0], delimiter)]
+     return [dict(zip(header, parse_line(ln, delimiter), strict=False)) for ln in lines[1:]]

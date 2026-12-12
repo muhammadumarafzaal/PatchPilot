@@ -1,0 +1,28 @@
+id: minicache-get-refreshes
+repo: ../../repos/minicache
+base_commit: null
+split: dev
+issue: |
+  LRUCache.get does not count as a use
+
+  The class docstring says `get` counts as a use, but a key that was just read is still
+  evicted first:
+
+  ```python
+  c = LRUCache(2)
+  c.put("a", 1); c.put("b", 2)
+  c.get("a")
+  c.put("c", 3)
+  "a" in c   # False, expected True ("b" is least recently used)
+  ```
+
+  (You may also notice eviction looks off; this report is only about `get`.)
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_minicache_get_refreshes.py::test_get_refreshes_recency
+pass_to_pass:
+- tests/test_lru.py
+- tests/test_ttl.py
+timeout_seconds: 300

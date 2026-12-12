@@ -1,0 +1,24 @@
+id: ledger-add-merges-quantity
+repo: ../../repos/ledger
+base_commit: null
+split: dev
+issue: |
+  Adding the same item twice loses the first quantity
+
+  The docstring of `Cart.add` says adding an existing item increases its quantity, but:
+
+  ```python
+  cart = Cart()
+  cart.add("pen", 1.5, 2)
+  cart.add("pen", 1.5, 3)
+  cart.items["pen"].quantity   # 3, expected 5
+  ```
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_ledger_add_merges_quantity.py::test_add_existing_item_increases_quantity
+pass_to_pass:
+- tests/test_cart.py
+- tests/test_money.py
+timeout_seconds: 300

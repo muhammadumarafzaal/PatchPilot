@@ -1,0 +1,18 @@
+id: datespan-business-days-inclusive
+repo: ../../repos/datespan
+base_commit: null
+split: heldout
+issue: |
+  business_days excludes the end date
+
+  The docstring says both ends are inclusive, but `business_days(date(2024, 3, 4), date(2024, 3, 4))`
+  (a Monday) returns 0 instead of 1, and Monday to Friday of one week returns 4 instead of 5.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_datespan_business_days_inclusive.py::test_business_days_inclusive
+pass_to_pass:
+- tests/test_days.py
+- tests/test_duration.py
+timeout_seconds: 300

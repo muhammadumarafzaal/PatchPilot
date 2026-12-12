@@ -1,0 +1,19 @@
+id: ledger-round-half-up
+repo: ../../repos/ledger
+base_commit: null
+split: heldout
+issue: |
+  round_money rounds some halves down
+
+  `round_money` is documented to round halves away from zero, but `round_money(2.675)`
+  returns `2.67` and `round_money(0.125)` returns `0.12`. Invoices are off by a cent.
+  Expected `2.68` and `0.13` (and `-0.13` for `-0.125`).
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_ledger_round_half_up.py::test_round_half_up
+pass_to_pass:
+- tests/test_cart.py
+- tests/test_money.py
+timeout_seconds: 300

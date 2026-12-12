@@ -1,0 +1,19 @@
+id: datespan-saturday-weekend
+repo: ../../repos/datespan
+base_commit: null
+split: dev
+issue: |
+  Saturday is treated as a business day
+
+  `is_weekend(date(2024, 3, 9))` (a Saturday) returns False, so `next_business_day` of a
+  Friday returns the Saturday instead of the Monday.
+setup: []
+test_command: python -m pytest -q -p no:cacheprovider
+hidden_tests_dir: tests
+fail_to_pass:
+- tests/test_hidden_datespan_saturday_weekend.py::test_saturday_is_weekend
+- tests/test_hidden_datespan_saturday_weekend.py::test_friday_next_business_day_is_monday
+pass_to_pass:
+- tests/test_days.py
+- tests/test_duration.py
+timeout_seconds: 300
