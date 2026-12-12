@@ -36,3 +36,22 @@ process runs as `nobody` and commands run as a different UID, so each command en
 Host git always runs with `core.hooksPath=/dev/null` and `core.fsmonitor=false` so a
 malicious repository config cannot run code on the host. Git I/O uses bytes, because text
 mode on Windows rewrites line endings and corrupts patches.
+
+## D7. Rate limits and provider fallback
+Groq's free tier allows 8,000 tokens per minute, so a 429 with a short `retry-after` is
+waited out (up to `max_retry_wait_seconds`) and anything longer falls back to the next
+provider, which then stays first for the rest of the run. Provider-specific tool-call fields
+(Gemini thought signatures) are sent back only to the provider that produced them; when
+Gemini continues a conversation started by another model it gets Google's documented
+dummy signature.
+
+## D8. A fix must come with a reproduction test
+Verification requires `test_patchpilot_repro.py` to exist and pass, the full suite to have no
+failures beyond the baseline, and the diff to pass the blocking safety checks. Without the
+repro requirement, any harmless edit that kept the suite green counted as a fix. The repro
+test is kept out of the final diff. Whether it failed on the base commit is checked by
+reverse-applying the source diff, and a repro that does not fail is flagged in the report.
+
+## D9. Setup image cache
+The setup image is cached under a hash of the base image, setup commands and dependency
+files, so repeated runs on the same repo skip the install (35s to under 1s on the fixtures).

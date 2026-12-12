@@ -27,6 +27,9 @@ class ProviderConfig(BaseModel):
     input_cost_per_mtok: float = 0.0
     output_cost_per_mtok: float = 0.0
     extra_body: dict[str, Any] = Field(default_factory=dict)
+    # Gemini needs a thought signature on every function call in the history. Calls made by
+    # another provider (after a fallback) have none, so this documented dummy is sent instead.
+    thought_signature_fallback: str | None = None
 
     @property
     def api_key(self) -> str | None:
@@ -34,24 +37,23 @@ class ProviderConfig(BaseModel):
 
 
 def _default_providers() -> list[ProviderConfig]:
+    """Fallback chain. Prices are USD per million tokens as configured here; check each
+    provider's pricing page. Free-tier usage is not billed but is still costed for budgets.
+    Gemma on the Gemini API is free-only, so it is costed at 0."""
+    groq = "https://api.groq.com/openai/v1"
+    gemini = "https://generativelanguage.googleapis.com/v1beta/openai"
+    sig = "skip_thought_signature_validator"
     return [
-        ProviderConfig(
-            name="groq",
-            base_url="https://api.groq.com/openai/v1",
-            model="openai/gpt-oss-120b",
-            api_key_env="GROQ_API_KEY",
-            input_cost_per_mtok=0.15,
-            output_cost_per_mtok=0.60,
-        ),
-        ProviderConfig(
-            name="gemini",
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai",
-            model="gemini-flash-latest",
-            api_key_env="GEMINI_API_KEY",
-            input_cost_per_mtok=0.30,
-            output_cost_per_mtok=2.50,
-        ),
-    ]
+        ProviderConfig(name="groq", base_url=groq, model="openai/gpt-oss-120b",
+                       api_key_env="GROQ_API_KEY", input_cost_per_mtok=0.15, output_cost_per_mtok=0.60),
+        ProviderConfig(name="gemini", base_url=gemini, model="gemma-4-31b-it",
+                       api_key_env="GEMINI_API_KEY", thought_signature_fallback=sig),
+        ProviderConfig(name="groq-qwen", base_url=groq, model="qwen/qwen3.8-27b",
+                       api_key_env="GROQ_API_KEY"),
+        ProviderConfig(name="gemini-flash", base_url=gemini, model="gemini-flash-latest",
+                       api_key_env="GEMINI_API_KEY", input_cost_per_mtok=0.30,
+                       output_cost_per_mtok=2.50, thought_signature_fallback=sig),
+    ]  # fmt: skip
 
 
 class LLMConfig(BaseModel):
@@ -59,7 +61,8 @@ class LLMConfig(BaseModel):
     temperature: float = 0.2
     max_output_tokens: int = 4096
     request_timeout_seconds: float = 120.0
-    max_request_retries: int = 2  # per provider, for rate limits and 5xx, before falling back
+    max_request_retries: int = 4  # per provider, for rate limits and 5xx, before falling back
+    max_retry_wait_seconds: float = 60.0  # longer rate-limit waits fall back immediately
 
 
 class LimitsConfig(BaseModel):
@@ -69,6 +72,7 @@ class LimitsConfig(BaseModel):
     max_cost_usd: float = 1.00
     max_wall_seconds: int = 1800
     command_timeout_seconds: int = 120
+    test_timeout_seconds: int = 600  # full suite
     max_output_chars: int = 6000  # tool output kept for the model
 
 
@@ -79,6 +83,9 @@ class SandboxConfig(BaseModel):
     memory: str = "2g"
     pids_limit: int = 256
     setup_timeout_seconds: int = 600
+    # Reuse the dependency image across runs when the base image, setup commands and
+    # dependency files (requirements*, pyproject.toml, setup.py, setup.cfg) are identical.
+    cache_setup: bool = True
     # Map a path prefix inside this process to the path the Docker daemon sees, for when
     # PatchPilot itself runs in a container: "/app/runs=/home/me/patchpilot/runs".
     host_path_map: str | None = None

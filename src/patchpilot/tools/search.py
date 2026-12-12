@@ -17,7 +17,7 @@ MAX_MATCHES = 80
 
 def search_code(ws: Workspace, query: str, path: str = ".", regex: bool = False) -> ToolResult:
     try:
-        rel = ws.policy.relative(path)
+        rel = ws.policy.relative(path or ".")
     except PathViolation as e:
         return ws.result(False, error=str(e))
     rg = shutil.which("rg")

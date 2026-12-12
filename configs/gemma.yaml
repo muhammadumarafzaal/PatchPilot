@@ -1,0 +1,8 @@
+# Pin one model, for evals and comparisons that must not mix models.
+llm:
+  providers:
+    - name: gemini
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai
+      model: gemma-4-31b-it
+      api_key_env: GEMINI_API_KEY
+      thought_signature_fallback: skip_thought_signature_validator

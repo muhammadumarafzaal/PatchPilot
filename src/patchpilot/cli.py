@@ -59,5 +59,41 @@ def check_patch(
     raise typer.Exit(0 if after.ok else 1)
 
 
+@app.command("run")
+def run(
+    repo: str = typer.Option(..., help="Local path or git URL of the repository."),
+    issue: Path = typer.Option(
+        ..., exists=True, dir_okay=False, help="Issue text file (first line is the title)."
+    ),
+    mode: str = typer.Option("single", help="single | planner_reviewer"),
+    base: str | None = typer.Option(None, help="Base commit (defaults to HEAD)."),
+    max_retries: int | None = typer.Option(None, help="Override limits.max_retries."),
+    config: Path | None = typer.Option(None, exists=True, help="YAML config file."),
+) -> None:
+    """Fix an issue in a repository inside the sandbox and write a report under runs/."""
+    from patchpilot.agent.core import Issue
+    from patchpilot.agent.runner import run_issue
+
+    settings = load_settings(config)
+    if max_retries is not None:
+        settings.limits.max_retries = max_retries
+    result = run_issue(
+        settings, repo, Issue.from_text(issue.read_text(encoding="utf-8")), mode, base_commit=base
+    )
+    _print_result(settings, result)
+    raise typer.Exit(
+        0 if result["status"] in ("succeeded", "awaiting_approval", "pr_opened") else 1
+    )
+
+
+def _print_result(settings: object, result: dict[str, object]) -> None:
+    run_id = result.get("run_id")
+    typer.echo(f"status:  {result['status']}")
+    typer.echo(f"message: {result.get('message', '')}")
+    if run_id:
+        runs_dir = getattr(settings, "runs_dir", Path("runs"))
+        typer.echo(f"report:  {Path(runs_dir) / str(run_id) / 'report.md'}")
+
+
 if __name__ == "__main__":
     app()

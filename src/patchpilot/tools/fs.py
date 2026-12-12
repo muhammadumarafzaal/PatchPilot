@@ -11,7 +11,7 @@ MAX_READ_LINES = 400
 
 def list_files(ws: Workspace, path: str = ".", pattern: str | None = None) -> ToolResult:
     try:
-        rel = ws.policy.relative(path)
+        rel = ws.policy.relative(path or ".")
     except PathViolation as e:
         return ws.result(False, error=str(e))
     files = git.tracked_files(ws.root)

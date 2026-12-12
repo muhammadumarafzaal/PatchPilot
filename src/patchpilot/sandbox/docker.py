@@ -12,6 +12,7 @@ No credentials, Docker socket or host home directory are ever passed in.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import time
@@ -64,6 +65,7 @@ class DockerSandbox(Sandbox):
         self.image = f"patchpilot-sbx:{self.key}"
         self.container = f"patchpilot-run-{self.key}"
         self.keep_image = keep_image
+        self._shared_image = False
         self._started = False
 
     # -- helpers ---------------------------------------------------------------
@@ -104,6 +106,9 @@ class DockerSandbox(Sandbox):
         if self._started:
             return
         _docker("rm", "-f", self.container, check=False)
+        if self.config.cache_setup:
+            self.image = f"patchpilot-cache:{self._setup_hash(setup or [])}"
+            self._shared_image = True
         if not self._image_exists():
             self._build(setup or [])
         _docker(
@@ -142,6 +147,20 @@ class DockerSandbox(Sandbox):
             "infinity",
         )
         self._started = True
+
+    def _setup_hash(self, setup: list[str]) -> str:
+        h = hashlib.sha256(self.config.base_image.encode())
+        h.update("\n".join(setup).encode())
+        for name in sorted(os.listdir(self.workspace)):
+            if name.startswith("requirements") or name in (
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+            ):
+                path = self.workspace / name
+                if path.is_file():
+                    h.update(name.encode() + b"\0" + path.read_bytes())
+        return h.hexdigest()[:16]
 
     def _build(self, setup: list[str]) -> None:
         setup_name = f"patchpilot-setup-{self.key}"
@@ -232,6 +251,6 @@ class DockerSandbox(Sandbox):
 
     def stop(self) -> None:
         _docker("rm", "-f", self.container, check=False)
-        if not self.keep_image:
+        if not self.keep_image and not self._shared_image:
             _docker("rmi", "-f", self.image, check=False, timeout=120)
         self._started = False
