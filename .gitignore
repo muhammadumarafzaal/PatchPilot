@@ -25,3 +25,4 @@ web/dist/
 .idea/
 .claude/
 evals_*.log
+*.tsbuildinfo
