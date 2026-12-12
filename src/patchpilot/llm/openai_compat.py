@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -72,7 +73,8 @@ class OpenAICompatModel:
             )
             if not retryable:
                 raise last
-            wait = _retry_after(resp) or min(2**attempt, 10)
+            # Per-minute token windows need longer waits than a quick exponential backoff.
+            wait = _retry_after(resp) or min(5 * 2**attempt, 60)
             if wait > self.llm.max_retry_wait_seconds:  # long windows: let the fallback take over
                 raise last
             self._sleep(wait)
@@ -130,10 +132,14 @@ class OpenAICompatModel:
 
 
 def _retry_after(resp: httpx.Response) -> float | None:
+    """Seconds to wait, from the Retry-After header or a Gemini ``retryDelay`` in the body."""
     value = resp.headers.get("retry-after")
-    if not value:
-        return None
-    try:
-        return float(value)
-    except ValueError:
-        return None
+    if value:
+        try:
+            return float(value)
+        except ValueError:
+            pass
+    m = re.search(r'"retryDelay":\s*"(\d+(?:\.\d+)?)s"|retry in (\d+(?:\.\d+)?)s', resp.text)
+    if m:
+        return float(m.group(1) or m.group(2)) + 1
+    return None

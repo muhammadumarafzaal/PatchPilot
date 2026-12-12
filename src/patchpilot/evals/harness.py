@@ -76,14 +76,22 @@ def run_eval(
     meta: dict[str, Any] | None = None,
     log: Callable[[str], None] = print,
     parallel: int = 1,
+    retry_infra: bool = False,
 ) -> list[dict[str, Any]]:
     out_dir.mkdir(parents=True, exist_ok=True)
     results_path = out_dir / "results.jsonl"
     done = set()
     if results_path.exists():
-        for line in results_path.open(encoding="utf-8"):
-            r = json.loads(line)
-            done.add((r["task_id"], r["mode"], r["run"]))
+        kept = []
+        with results_path.open(encoding="utf-8") as fh:
+            for line in fh:
+                r = json.loads(line)
+                if retry_infra and r.get("infra_error"):
+                    continue  # run it again
+                kept.append(line)
+                done.add((r["task_id"], r["mode"], r["run"]))
+        if retry_infra:
+            results_path.write_text("".join(kept), encoding="utf-8")
     factory = sandbox_factory or docker_factory(settings)
     if grade_sandbox is None:
         from patchpilot.sandbox.docker import DockerSandbox

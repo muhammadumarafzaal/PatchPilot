@@ -245,6 +245,9 @@ def evals_run(
     out: Path | None = typer.Option(None, help="Output directory (re-use it to resume)."),
     config: Path | None = typer.Option(None, exists=True, help="YAML config file."),
     parallel: int = typer.Option(1, help="Runs in parallel."),
+    retry_infra: bool = typer.Option(
+        False, help="Re-run runs that ended in an infrastructure error."
+    ),
 ) -> None:
     """Run the agent on eval tasks, grade with hidden tests, and write a Markdown report."""
     import time
@@ -258,7 +261,17 @@ def evals_run(
     meta = {"name": f"{mode}, {runs} runs", "config": str(config) if config else None,
             "split": split, "tasks": len(tasks),
             "model": " -> ".join(p.model for p in settings.llm.providers)}  # fmt: skip
-    run_eval(settings, tasks, mode, runs, out, meta=meta, log=typer.echo, parallel=parallel)
+    run_eval(
+        settings,
+        tasks,
+        mode,
+        runs,
+        out,
+        meta=meta,
+        log=typer.echo,
+        parallel=parallel,
+        retry_infra=retry_infra,
+    )
     typer.echo(f"report: {out / 'report.md'}")
 
 

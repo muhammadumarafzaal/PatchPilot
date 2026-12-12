@@ -136,3 +136,19 @@ def test_foreign_tool_calls_get_dummy_signature(monkeypatch: pytest.MonkeyPatch)
         bodies[-1]["messages"][1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"]
         == "sig"
     )
+
+
+def test_retry_delay_from_gemini_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("P1_KEY", "k")
+    waits: list[float] = []
+    calls = []
+    body = '[{"error": {"code": 429, "details": [{"retryDelay": "38s"}]}}]'
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(429, text=body) if len(calls) == 1 else httpx.Response(200, json=OK)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    model = OpenAICompatModel(provider(), LLMConfig(), client, sleep=waits.append)
+    model.complete([Message("user", "hi")])
+    assert waits == [39.0]
