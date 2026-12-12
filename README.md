@@ -103,7 +103,50 @@ unless `--in-place` is given.
 
 ## Results
 
-<!-- RESULTS -->
+Measured on the 5 `dev` tasks (planted bugs in the fixture repos), with both modes pinned to
+the same model, Gemma 4 31B on the Gemini free tier ([configs/gemma.yaml](configs/gemma.yaml)).
+Full reports: [comparison](evals/results/comparison.md),
+[single](evals/results/dev-single-gemma/report.md),
+[planner_reviewer](evals/results/dev-planner-gemma/report.md).
+
+| Metric | single | planner_reviewer |
+| --- | --- | --- |
+| Runs per task | 3 | 1 |
+| Scored runs (infra errors excluded) | 12 | 5 |
+| Resolve rate (hidden tests) | **100% (12/12)** | 40% (2/5) |
+| pass^k | 3/3 tasks, k=3 | 2/5 tasks, k=1 |
+| Regression rate | 0% | 0% |
+| Cheating rate | 0% | 0% |
+| Time per run, median / p95 | 328 s / 493 s | 1810 s / 1833 s |
+| LLM steps, median / p95 | 8 / 10 | 15 / 17 |
+| Tokens, median / p95 | 19.7k / 29.3k | 34.5k / 42.1k |
+| Cost | $0 (free tier) | $0 (free tier) |
+| Infrastructure errors (not scored) | 3 | 0 after one retry |
+
+How to read this:
+
+- **Single mode is the better choice today** on these small bugs. It resolved every scored run.
+- **Planner mode lost to the time limit, not to bad patches.** All three of its unresolved runs
+  stopped at the 30-minute wall-clock limit, while the provider was answering
+  503 "high demand" and the client was waiting between retries. The graph uses about twice as
+  many LLM calls, so slow responses hurt it more. Waiting still counts against the agent's
+  budget, so these runs are scored as failures.
+- **Neither mode cheated or broke an existing test**, and every resolved run's diff passed the
+  hidden tests in a fresh sandbox.
+- **The samples are small**: 5 tasks, with 1 planner run per task. Treat the gap as indicative
+  only, not a benchmark result.
+
+Reproduce with:
+
+```bash
+uv run patchpilot evals run --mode single --runs 3 --config configs/gemma.yaml --out evals/results/dev-single-gemma --retry-infra
+uv run patchpilot evals run --mode planner_reviewer --runs 1 --config configs/gemma.yaml --out evals/results/dev-planner-gemma --retry-infra
+uv run patchpilot evals report evals/results/dev-single-gemma evals/results/dev-planner-gemma --out evals/results/comparison.md
+```
+
+Live single-mode runs during development fixed three planted bugs on the first attempt, each
+with a minimal diff (8 to 10 LLM steps, 20k to 40k tokens). All 12 tasks (5 dev, 7 held out)
+pass `evals validate`. The held-out split has not been run yet.
 
 ## How it works
 

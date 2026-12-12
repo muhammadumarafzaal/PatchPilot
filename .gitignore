@@ -26,3 +26,4 @@ web/dist/
 .claude/
 evals_*.log
 *.tsbuildinfo
+evals/results/*/runs/

@@ -1,0 +1,16 @@
+{
+  "name": "single, 3 runs",
+  "config": "configs\\gemma.yaml",
+  "split": "dev",
+  "tasks": 5,
+  "model": "gemma-4-31b-it",
+  "date": "2026-12-12 17:32",
+  "commit": "1f31ac8-dirty",
+  "limits": {
+    "max_retries": 3,
+    "max_steps": 60,
+    "max_tokens": 600000,
+    "max_cost_usd": 1.0,
+    "max_wall_seconds": 1800
+  }
+}

@@ -190,3 +190,13 @@ def test_llm_stop_is_labelled() -> None:
     assert loop_stop("llm_error", "HTTP 503")["stop_reason"].startswith("LLM error:")
     assert loop_stop("budget", "step limit")["stop_reason"] == "step limit"
     assert loop_stop("finish", "done") == {}
+
+
+def test_graph_success_statuses_count_as_claimed_success() -> None:
+    recs = [
+        _rec("a", 1, True, mode="planner_reviewer", status="approved"),
+        _rec("b", 1, True, mode="planner_reviewer", status="pr_opened"),
+        _rec("c", 1, False, mode="planner_reviewer", status="failed"),
+        _rec("d", 1, False, mode="planner_reviewer", status="rejected"),
+    ]
+    assert summarize(recs)["agent_success_rate"] == 0.5
