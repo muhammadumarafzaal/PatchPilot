@@ -1,5 +1,9 @@
 # Pin one model, for evals and comparisons that must not mix models.
+# Gemma's free tier returns frequent 503s ("high demand") and allows 16K input tokens per
+# minute, so requests are retried patiently. Retries do not change agent behaviour.
 llm:
+  max_request_retries: 10
+  max_retry_wait_seconds: 60
   providers:
     - name: gemini
       base_url: https://generativelanguage.googleapis.com/v1beta/openai

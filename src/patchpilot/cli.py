@@ -146,14 +146,11 @@ def resume(
 
 
 def _pr_opener(settings: object) -> Callable[[dict[str, Any]], str] | None:
-    """Draft-PR opener, if a GitHub token is configured."""
     from patchpilot.config import Settings
-    from patchpilot.github.client import GitHubClient, PROpener
+    from patchpilot.github.client import pr_opener_from_settings
 
     assert isinstance(settings, Settings)
-    if not settings.github.token:
-        return None
-    return PROpener(GitHubClient(settings.github.token, settings.github.api_url), settings.runs_dir)
+    return pr_opener_from_settings(settings)
 
 
 def _ask_and_resume(
@@ -206,6 +203,21 @@ def mcp(
     from patchpilot.mcp_server import serve
 
     serve(repo, workdir or Path("runs") / f"mcp-{time.strftime('%Y%m%d-%H%M%S')}", in_place)
+
+
+@app.command("serve")
+def serve(
+    host: str = typer.Option(
+        "127.0.0.1", help="Bind address. Set PATCHPILOT_API_TOKEN before exposing it."
+    ),
+    port: int = typer.Option(8000),
+) -> None:
+    """Start the API and web UI."""
+    import uvicorn
+
+    from patchpilot.api.app import create_app
+
+    uvicorn.run(create_app(), host=host, port=port, log_level="info")
 
 
 evals_app = typer.Typer(no_args_is_help=True, help="Evaluation harness.")

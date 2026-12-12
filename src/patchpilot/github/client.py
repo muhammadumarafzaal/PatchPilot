@@ -188,3 +188,11 @@ class PROpener:
         push_branch(workspace, remote, branch, self.client.token)
         base = gh.get("base") or self.client.default_branch(owner, repo)
         return self.client.create_draft_pr(owner, repo, branch, base, title, pr_body(state))
+
+
+def pr_opener_from_settings(settings: Any) -> PROpener | None:
+    """The draft-PR opener for runs, if a GitHub token is configured."""
+    token = settings.github.token
+    if not token:
+        return None
+    return PROpener(GitHubClient(token, settings.github.api_url), settings.runs_dir)

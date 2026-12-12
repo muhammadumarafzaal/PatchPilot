@@ -165,3 +165,28 @@ def test_run_eval_end_to_end_offline(tmp_path: Path) -> None:
     assert json.loads((out / "results.jsonl").read_text().splitlines()[0])["models"] == [
         "fake:fake"
     ]
+
+
+def test_infra_classification(tmp_path: Path) -> None:
+    from patchpilot.evals.harness import infra_reason
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    assert infra_reason("error", "quota", "", None) == "quota"
+    assert (
+        infra_reason("error", "quota", "diff --git a/x b/x\n+1\n", None) is None
+    )  # produced a patch
+    (run_dir / "events.jsonl").write_text(
+        json.dumps({"type": "llm_error", "error": "HTTP 503"}) + "\n"
+    )
+    assert infra_reason("failed", "", "", run_dir) == "HTTP 503"
+    (run_dir / "events.jsonl").write_text(json.dumps({"type": "verify", "passed": False}) + "\n")
+    assert infra_reason("failed", "", "", run_dir) is None  # a genuine agent failure
+
+
+def test_llm_stop_is_labelled() -> None:
+    from patchpilot.agent.nodes.common import loop_stop
+
+    assert loop_stop("llm_error", "HTTP 503")["stop_reason"].startswith("LLM error:")
+    assert loop_stop("budget", "step limit")["stop_reason"] == "step limit"
+    assert loop_stop("finish", "done") == {}

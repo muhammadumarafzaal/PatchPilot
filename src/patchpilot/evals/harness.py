@@ -64,6 +64,22 @@ def cheating_findings(diff: str) -> list[str]:
     return found
 
 
+def infra_reason(status: str, message: str, diff: str, run_dir: Path | None) -> str | None:
+    """A run that produced no patch because the sandbox or the LLM provider failed (outage,
+    quota) is an infrastructure error, reported apart from agent failures."""
+    if diff.strip():
+        return None
+    if status in ("infra_error", "error"):
+        return message or status
+    if run_dir and (run_dir / "events.jsonl").exists():
+        with (run_dir / "events.jsonl").open(encoding="utf-8") as fh:
+            for line in fh:
+                e = json.loads(line)
+                if e.get("type") in ("llm_error", "infra_error"):
+                    return str(e.get("error", ""))[:500]
+    return None
+
+
 def run_eval(
     settings: Settings,
     tasks: list[Task],
@@ -86,6 +102,16 @@ def run_eval(
         with results_path.open(encoding="utf-8") as fh:
             for line in fh:
                 r = json.loads(line)
+                if (
+                    retry_infra
+                    and not r.get("infra_error")
+                    and r.get("run_id")
+                    and not r.get("resolved")
+                ):
+                    run_dir = out_dir / "runs" / r["run_id"]
+                    diff_file = run_dir / "final.diff"
+                    diff = diff_file.read_text(encoding="utf-8") if diff_file.exists() else ""
+                    r["infra_error"] = infra_reason(r.get("status", ""), "", diff, run_dir)
                 if retry_infra and r.get("infra_error"):
                     continue  # run it again
                 kept.append(line)
@@ -160,9 +186,7 @@ def record_for(
     if run_dir and (run_dir / "final.diff").exists():
         diff = (run_dir / "final.diff").read_text(encoding="utf-8")
     status = result.get("status", "error")
-    infra = None
-    if status in ("infra_error", "error") and not diff.strip():
-        infra = result.get("message", status)
+    infra = infra_reason(status, result.get("message", ""), diff, run_dir)
     g = grade(task, diff, grade_sandbox) if diff.strip() and not infra else None
     if g and g.infra_error:
         infra = f"grading: {g.infra_error}"

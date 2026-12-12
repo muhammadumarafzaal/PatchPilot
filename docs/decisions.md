@@ -98,3 +98,21 @@ creating a second one. Nothing is pushed before human approval.
 `patchpilot mcp` serves the nine tools through `call_tool`, so MCP clients get the same path
 policy, protected files, truncation and sandbox as the agent. It works on a disposable copy
 unless `--in-place` is given, and Docker starts only when a command first runs.
+
+## D17. API and UI
+The run directory (`events.jsonl`, `result.json`, `final.diff`, `report.md`) is the source of
+truth for the API, so it shows runs started from the CLI or the eval harness and survives
+restarts. A run with no result and no event for 15 minutes is shown as interrupted and can be
+resumed. Events stream over SSE; the UI falls back to polling when an API token is set
+(EventSource cannot send headers) or when `?poll` is in the URL. The API binds to 127.0.0.1 by
+default; set `PATCHPILOT_API_TOKEN` before exposing it.
+
+In Docker Compose the API container needs the host's Docker socket to start sandbox containers.
+That gives the API container control over the host's Docker, so it is published on 127.0.0.1
+only. Sandbox containers never get the socket. Workspaces are bind-mounted by their host path
+(`PATCHPILOT_SANDBOX__HOST_PATH_MAP`), because the daemon resolves mount sources on the host.
+
+## D18. Classifying provider outages
+A run that ends without a patch because the LLM provider failed (5xx, exhausted quota) is an
+infrastructure error, not an agent failure: it is reported separately and can be re-run with
+`evals run --retry-infra`. A run that produced a patch is always graded, however it ended.

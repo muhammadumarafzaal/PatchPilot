@@ -43,7 +43,9 @@ def llm_once(ctx: RunContext, node: str, messages: list[Message]) -> tuple[str |
 
 
 def loop_stop(reason: str, summary: str) -> dict[str, Any]:
-    if reason in ("budget", "llm_error"):
+    if reason == "llm_error":
+        return {"stop_reason": f"LLM error: {summary}"}
+    if reason == "budget":
         return {"stop_reason": summary or reason}
     return {}
 

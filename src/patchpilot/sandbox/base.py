@@ -21,6 +21,18 @@ class ExecResult:
         return self.exit_code == 0 and not self.timed_out
 
 
+def plain_path(path: Path) -> Path:
+    """Resolved path without the Windows extended-length prefix. ``resolve()`` sometimes returns
+    ``\\\\?\\C:\\...`` (for example while another process holds a file open), and Docker rejects
+    that as a bind-mount source."""
+    text = str(path.resolve())
+    if text.startswith("\\\\?\\UNC\\"):
+        text = "\\\\" + text[8:]
+    elif text.startswith("\\\\?\\"):
+        text = text[4:]
+    return Path(text)
+
+
 class SandboxError(Exception):
     """Infrastructure failure (not an agent failure)."""
 
@@ -29,7 +41,7 @@ class Sandbox(abc.ABC):
     workdir = "/workspace"
 
     def __init__(self, workspace: Path) -> None:
-        self.workspace = workspace.resolve()
+        self.workspace = plain_path(workspace)
 
     @abc.abstractmethod
     def start(self, setup: list[str] | None = None) -> None:

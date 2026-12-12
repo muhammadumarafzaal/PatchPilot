@@ -1,0 +1,44 @@
+# docker compose up --build   ->  http://localhost:8000
+#
+# HOST_RUNS_DIR must be the absolute host path of the runs directory, because sandbox
+# containers are started by the host's Docker daemon and bind-mount workspaces from there.
+#   Linux/macOS:  HOST_RUNS_DIR=$PWD/runs docker compose up --build
+#   Windows:      set HOST_RUNS_DIR in .env, e.g. HOST_RUNS_DIR=C:/Users/me/PatchPilot/runs
+
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file: .env
+    environment:
+      PATCHPILOT_RUNS_DIR: /app/runs
+      PATCHPILOT_CHECKPOINT_URL: postgresql://patchpilot:patchpilot@postgres:5432/patchpilot
+      PATCHPILOT_SANDBOX__HOST_PATH_MAP: /app/runs=${HOST_RUNS_DIR:?set HOST_RUNS_DIR to the absolute path of ./runs}
+    volumes:
+      - ${HOST_RUNS_DIR}:/app/runs
+      # The API starts sandbox containers. This gives the API container control of the host's
+      # Docker; sandboxes themselves never get the socket. See docs/decisions.md (D17).
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: patchpilot
+      POSTGRES_PASSWORD: patchpilot
+      POSTGRES_DB: patchpilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U patchpilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:
