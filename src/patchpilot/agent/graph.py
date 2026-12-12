@@ -174,6 +174,7 @@ def start_graph_run(ctx: RunContext, repo: str) -> dict[str, Any]:
             "run_id": ctx.run_id, "mode": "planner_reviewer", "issue": asdict(ctx.issue), "repo_ref": repo,
             "base_commit": ctx.ws.base_commit, "baseline_failures": ctx.baseline_failures,
             "setup": ctx.setup or [],
+            "github": ctx.github or {},
         }  # fmt: skip
         return _drive(graph, ctx, initial)
 

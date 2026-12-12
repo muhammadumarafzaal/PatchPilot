@@ -85,6 +85,7 @@ class RunContext:
     auto_approve: bool = False
     pr_opener: Callable[[dict[str, Any]], str] | None = None
     setup: list[str] | None = None  # dependency install commands, needed to re-attach
+    github: dict[str, Any] | None = None  # {"owner", "repo", "base", "issue_number"} for draft PRs
 
     @property
     def sandbox(self) -> Sandbox:

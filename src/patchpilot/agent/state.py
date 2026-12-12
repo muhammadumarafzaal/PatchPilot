@@ -38,5 +38,6 @@ class RunState(TypedDict, total=False):
     stop_reason: str  # budget / llm error that ends the run
     approval: dict[str, Any]
     pr_url: str
+    github: dict[str, Any]  # draft-PR target: owner, repo, base, issue_number
     status: str  # running | awaiting_approval | approved | rejected | pr_opened | failed | error
     message: str

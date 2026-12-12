@@ -85,3 +85,16 @@ Evals use an in-memory checkpointer.
 ## D14. Tracing
 Local JSONL event logs are always written. When `LANGSMITH_TRACING=true`, LangGraph traces the
 graph and nodes and PatchPilot's model wrapper adds redacted `llm` runs under them.
+
+## D15. GitHub access stays on the host
+Issue fetch, push and PR creation run on the host. The token reaches git as an HTTP header
+through `GIT_CONFIG_*` environment variables, never in argv or a remote URL, and never enters
+the sandbox. The PR branch is `patchpilot/<run_id>` and holds only the source fix (the repro
+test is shown in the PR body, not committed). `open_pr` is idempotent: it does nothing if the
+run already recorded a PR, and the opener returns an existing open PR for the branch instead of
+creating a second one. Nothing is pushed before human approval.
+
+## D16. MCP server reuses the tool registry
+`patchpilot mcp` serves the nine tools through `call_tool`, so MCP clients get the same path
+policy, protected files, truncation and sandbox as the agent. It works on a disposable copy
+unless `--in-place` is given, and Docker starts only when a command first runs.

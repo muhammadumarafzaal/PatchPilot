@@ -91,7 +91,7 @@ def start(settings: Settings, model: FakeModel, **kw) -> dict:
 
 def test_pauses_for_approval_then_resumes_after_restart(settings: Settings) -> None:
     model = NodeFake(happy_scripts())
-    result = start(settings, model)
+    result = start(settings, model, github={"owner": "acme", "repo": "widgets"})
     assert result["status"] == "awaiting_approval", result
     assert "weekday() >= 5" in result["diff"] and REPRO_PATH not in result["diff"]
     assert result["reproduced"] is True

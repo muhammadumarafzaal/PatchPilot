@@ -37,7 +37,7 @@ def open_pr(state: RunState, ctx: RunContext) -> dict[str, Any]:
     """Push a branch and open a draft PR. Idempotent: does nothing if a PR is recorded."""
     if state.get("pr_url"):
         return {}
-    if ctx.pr_opener is None:
+    if ctx.pr_opener is None or not (state.get("github") or {}).get("repo"):
         ctx.log.event("open_pr_skipped", reason="no GitHub target configured")
         return {
             "status": "approved",

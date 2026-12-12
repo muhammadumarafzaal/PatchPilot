@@ -24,6 +24,7 @@ def run_issue(
     setup: list[str] | None = None,
     auto_approve: bool = False,
     pr_opener: Callable[[dict[str, Any]], str] | None = None,
+    github: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     from patchpilot.tracing.langsmith import maybe_trace
 
@@ -43,6 +44,7 @@ def run_issue(
 
             ctx.auto_approve = auto_approve
             ctx.pr_opener = pr_opener
+            ctx.github = github
             return start_graph_run(ctx, repo)
         raise ValueError(f"unknown mode {mode!r}")
     except SandboxError as e:

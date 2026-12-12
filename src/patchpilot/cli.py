@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import typer
 
@@ -61,9 +63,17 @@ def check_patch(
 
 @app.command("run")
 def run(
-    repo: str = typer.Option(..., help="Local path or git URL of the repository."),
-    issue: Path = typer.Option(
-        ..., exists=True, dir_okay=False, help="Issue text file (first line is the title)."
+    repo: str | None = typer.Option(
+        None, help="Local path or git URL (default: the issue's GitHub repo)."
+    ),
+    issue: Path | None = typer.Option(
+        None, exists=True, dir_okay=False, help="Issue text file (first line is the title)."
+    ),
+    issue_url: str | None = typer.Option(
+        None, help="GitHub issue URL. The issue is fetched; a draft PR can be opened."
+    ),
+    pr_repo: str | None = typer.Option(
+        None, help="owner/name for the draft PR (default: the issue's repo)."
     ),
     mode: str = typer.Option("planner_reviewer", help="planner_reviewer | single"),
     base: str | None = typer.Option(None, help="Base commit (defaults to HEAD)."),
@@ -80,8 +90,26 @@ def run(
     settings = load_settings(config)
     if max_retries is not None:
         settings.limits.max_retries = max_retries
-    result = run_issue(settings, repo, Issue.from_text(issue.read_text(encoding="utf-8")), mode,
-                       base_commit=base, auto_approve=approve == "auto")  # fmt: skip
+    github: dict[str, Any] | None = None
+    if issue_url:
+        from patchpilot.github.client import GitHubClient, IssueRef
+
+        ref = IssueRef.parse(issue_url)
+        the_issue = GitHubClient(settings.github.token, settings.github.api_url).get_issue(ref)
+        owner, name = (pr_repo or ref.slug).split("/", 1)
+        github = {"owner": owner, "repo": name, "issue_number": ref.number, "issue_url": issue_url}
+        repo = repo or f"https://github.com/{ref.slug}.git"
+    elif issue:
+        the_issue = Issue.from_text(issue.read_text(encoding="utf-8"))
+        if pr_repo:
+            owner, name = pr_repo.split("/", 1)
+            github = {"owner": owner, "repo": name}
+    else:
+        raise typer.BadParameter("give --issue or --issue-url")
+    if not repo:
+        raise typer.BadParameter("give --repo")
+    result = run_issue(settings, repo, the_issue, mode, base_commit=base, auto_approve=approve == "auto",
+                       pr_opener=_pr_opener(settings), github=github)  # fmt: skip
     if result["status"] == "awaiting_approval" and approve == "ask":
         result = _ask_and_resume(settings, config, result)
     _finish(settings, result)
@@ -110,16 +138,22 @@ def resume(
     model = maybe_trace(build_model(settings.llm))
     try:
         result = resume_graph_run(settings, run_id, model, docker_factory(settings), decision,
-                                  pr_opener=_pr_opener(settings, run_id))  # fmt: skip
+                                  pr_opener=_pr_opener(settings))  # fmt: skip
     except ValueError as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(2) from e
     _finish(settings, result)
 
 
-def _pr_opener(settings: object, run_id: str) -> None:
-    """Phase 5 wires the GitHub draft-PR opener in here."""
-    return None
+def _pr_opener(settings: object) -> Callable[[dict[str, Any]], str] | None:
+    """Draft-PR opener, if a GitHub token is configured."""
+    from patchpilot.config import Settings
+    from patchpilot.github.client import GitHubClient, PROpener
+
+    assert isinstance(settings, Settings)
+    if not settings.github.token:
+        return None
+    return PROpener(GitHubClient(settings.github.token, settings.github.api_url), settings.runs_dir)
 
 
 def _ask_and_resume(
@@ -145,7 +179,7 @@ def _ask_and_resume(
     run_id = str(result["run_id"])
     return resume_graph_run(settings, run_id, build_model(settings.llm), docker_factory(settings),
                             {"approved": approved, "comment": comment, "by": "cli"},
-                            pr_opener=_pr_opener(settings, run_id))  # fmt: skip
+                            pr_opener=_pr_opener(settings))  # fmt: skip
 
 
 def _finish(settings: object, result: dict[str, object]) -> None:
@@ -154,6 +188,24 @@ def _finish(settings: object, result: dict[str, object]) -> None:
         typer.echo(f"next:    patchpilot resume {result['run_id']} --approve   (or --reject)")
     ok = ("succeeded", "awaiting_approval", "approved", "pr_opened", "rejected")
     raise typer.Exit(0 if result["status"] in ok else 1)
+
+
+@app.command("mcp")
+def mcp(
+    repo: str = typer.Option(..., help="Local path or git URL of the repository."),
+    workdir: Path | None = typer.Option(
+        None, help="Where to put the disposable copy (default: runs/mcp-<time>)."
+    ),
+    in_place: bool = typer.Option(
+        False, help="Work on --repo directly instead of a copy (it must be a git repo)."
+    ),
+) -> None:
+    """Serve PatchPilot's tools over MCP (stdio)."""
+    import time
+
+    from patchpilot.mcp_server import serve
+
+    serve(repo, workdir or Path("runs") / f"mcp-{time.strftime('%Y%m%d-%H%M%S')}", in_place)
 
 
 evals_app = typer.Typer(no_args_is_help=True, help="Evaluation harness.")
